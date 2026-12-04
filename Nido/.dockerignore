@@ -1,0 +1,10 @@
+target/
+uploads/
+.idea/
+.settings/
+.vscode/
+*.iml
+.classpath
+.project
+.factorypath
+src/main/resources/application-local.properties
