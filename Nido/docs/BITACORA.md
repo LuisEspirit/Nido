@@ -61,6 +61,7 @@ hash con sal, así ni siquiera nosotros podemos ver la contraseña original."
 | US10 | Ciclo del servicio ASIGNADO → ACEPTADO/RECHAZADO → EN_PROCESO → COMPLETADO | Mapa `TRANSICIONES` en `ServicioServiceImpl` |
 | US11 | No se completa con ítems obligatorios del checklist pendientes | `ServicioServiceImpl.validarCierre()` |
 | US12 | No se completa sin al menos una foto; solo JPG/PNG/WEBP de hasta 5 MB | `validarCierre()` y `EvidenciaServiceImpl.subir()` |
+| US17 | La IA sugiere categoría y prioridad de una incidencia | `IaIncidenciaServiceImpl` (modelo `NaiveBayesTexto` + `Tokenizador`) |
 | US22 | Toda creación, edición o eliminación queda en la tabla `auditoria` | `AuditoriaInterceptor` (se ejecuta después de cada petición) |
 | — | `idUsuario` (quién registra) es obligatorio y debe ser el usuario del token | `UsuarioActual.verificarRegistrante()` |
 
@@ -118,12 +119,29 @@ usuario puede escribir las coordenadas a mano.
 
 ---
 
+## 6.1 Inteligencia artificial (US17)
+
+**Problema:** al reportar una incidencia, la categoría y la prioridad se eligen a ojo y a veces mal; una fuga de gas
+puede quedar como prioridad baja. **Solución:** al escribir la descripción, la API sugiere ambas con su confianza.
+
+- **Modelo:** Naive Bayes multinomial (implementación propia en `com.hotel.ia`, sin librerías externas), con suavizado de Laplace.
+  Elige la clase con mayor `log P(clase) + Σ log P(palabra | clase)`.
+- **Características:** palabras sin tildes ni palabras vacías, pares de palabras ("no_cierra", porque la negación cambia el sentido)
+  y grupos de palabras del dominio (gravedad y área) para generalizar con pocos datos.
+- **Datos:** 117 incidencias de ejemplo etiquetadas (`ia/incidencias-entrenamiento.csv`) más las incidencias registradas en la base
+  de datos. `POST /ia/incidencias/reentrenar` (ADMIN) vuelve a entrenar: el modelo mejora con el uso.
+- **Precisión** (validación dejando un ejemplo fuera, `GET /ia/incidencias/modelo`): categoría 74 % (azar: 20 %), prioridad 47 % exacta
+  y 83 % con un nivel de diferencia como máximo (azar exacto: 25 %).
+- **Beneficio:** la incidencia crítica se atiende antes, el personal escribe menos y los reportes quedan más consistentes.
+- **Cómo explicarlo:** "El modelo cuenta qué palabras aparecen más en cada categoría y prioridad; para una descripción nueva suma esas
+  probabilidades y elige la mayor. La persona siempre puede cambiar la sugerencia".
+
 ## 7. Pruebas
 
 | Tipo | Dónde | Resultado |
 |---|---|---|
-| Unitarias (JUnit 5 + Mockito) | `src/test/java/com/hotel/...` | 24 pruebas: duplicados, solapamiento, fechas, precio, ciclo del servicio, checklist, evidencia, personal inactivo, idUsuario |
-| API (Postman) | `pruebas-api/Nido.postman_collection.json` | 95 peticiones en 17 carpetas (una por HU), 126 validaciones |
+| Unitarias (JUnit 5 + Mockito) | `src/test/java/com/hotel/...` | 39 pruebas: IA, duplicados, solapamiento, fechas, precio, ciclo del servicio, checklist, evidencia, personal inactivo, idUsuario |
+| API (Postman) | `pruebas-api/Nido.postman_collection.json` | 101 peticiones en 18 carpetas (una por HU), 137 validaciones |
 | Reporte | `pruebas-api/reporte-pruebas.html` | Generado con Newman |
 
 **Cómo explicarlo:** "Las pruebas unitarias usan Mockito para simular los repositorios, así probamos la regla de
@@ -133,13 +151,15 @@ negocio sin base de datos. Postman prueba la API completa de punta a punta."
 
 ## 8. Frontend
 
-- HTML, CSS y JavaScript sin frameworks (Angular queda para el Sprint 3).
-- `css/nido.css` aplica la guía de estilo de Figma: azul petróleo `#0F4C5C`, ámbar `#E09F3E`, Poppins e Inter,
-  espaciado de 8 px, radios de 8/12/16 px, breakpoints 1200/1024/768/480.
-- `js/nido.js`: guarda el token, llama a la API, arma el menú según las opciones del rol, muestra toasts de 4 s y
-  confirmaciones antes de eliminar.
+- **Angular 22 + Angular Material** (carpeta `nido-frontend`, ver su README). Standalone, signals, formularios reactivos, carga
+  diferida por pantalla, interceptores (token y errores) y guards (sesión y rol). Gráficos con Chart.js y mapa con Leaflet.
+- `npm run empaquetar` copia el build a `Nido/src/main/resources/static`: un solo jar sirve la API y la aplicación.
+- Las rutas usan `#` para que recargar la página funcione sin configurar el servidor.
+- El prototipo anterior en HTML, CSS y JavaScript fue reemplazado por esta aplicación.
+- `src/styles.scss` aplica la guía de estilo de Figma: azul petróleo `#0F4C5C`, ámbar `#E09F3E`, Poppins e Inter.
 - **Los formularios envían exactamente los campos del JSON del endpoint** (requisito del profesor).
-- Vista móvil para el personal (`tareas.html`): checklist táctil, cámara para fotos y barra inferior.
+- Vista móvil para el personal (`/mis-tareas`): checklist táctil, cámara para las fotos y botones grandes.
+- Pruebas del frontend: 13 pruebas unitarias con Vitest (`npm test`): sesión, guards, fechas y chip de estado.
 
 ---
 
@@ -150,6 +170,7 @@ negocio sin base de datos. Postman prueba la API completa de punta a punta."
 mysql -u root -p < database/bd_nido.sql
 # Ejecutar el backend
 ./mvnw spring-boot:run
+# Frontend Angular (desde nido-frontend): npm start | npm test | npm run empaquetar
 # Ejecutar las pruebas unitarias (con MySQL encendido)
 ./mvnw test
 # Ejecutar la colección de Postman por consola

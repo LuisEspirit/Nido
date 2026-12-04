@@ -13,6 +13,9 @@ Backend en Spring Boot 4 (Java 25) + MySQL 8, con seguridad JWT por roles.
 3. **Arrancar**: desde Eclipse/STS (Run As > Spring Boot App) o con `./mvnw spring-boot:run`.
 4. **Probar**: Swagger en <http://localhost:8080/swagger-ui.html>, o importe en Postman
    `pruebas-api/Nido.postman_collection.json` y ejecute la colección completa con *Runner*.
+5. **Aplicación web (Angular)**: el backend sirve el frontend ya compilado en <http://localhost:8080/>. Para modificarlo, use el
+   proyecto `../nido-frontend` (ver su README): `npm start` abre <http://localhost:4200> y `npm run empaquetar` copia el build a
+   `src/main/resources/static`.
 
 ## Usuarios de prueba (contraseña `Nido2026!`)
 
@@ -50,6 +53,7 @@ header `Authorization: Bearer <token>`.
 | Personal (US09) | `GET/POST /usuarios/personal`, `PATCH /usuarios/personal/{id}/estado` | ADMIN, PROPIETARIO |
 | Usuarios y roles (US02) | CRUD `/usuarios`, `PATCH /usuarios/{id}/estado`, CRUD `/roles`, `/opciones` | ADMIN |
 | Catálogos | CRUD `/ubigeos`, `/paises`, `/catalogos`, `/datacatalogos` | consulta: autenticado; cambios: ADMIN |
+| IA de incidencias (US17) | `POST /ia/incidencias/sugerencia`, `GET /ia/incidencias/modelo`, `POST /ia/incidencias/reentrenar` | sugerir: todos; ficha: ADMIN y PROPIETARIO; reentrenar: ADMIN |
 | Auditoría (US22) | `GET /auditorias?entidad=&usuario=` | ADMIN |
 
 ## Reglas de negocio implementadas
@@ -68,6 +72,10 @@ header `Authorization: Bearer <token>`.
   El personal solo opera los servicios que tiene asignados.
 - **US11** – No se puede completar un servicio con ítems obligatorios del checklist sin marcar.
 - **US12** – No se puede completar un servicio sin al menos una foto (JPG, PNG o WEBP, máximo 5 MB).
+- **US17 (IA)** – Al registrar una incidencia, un modelo Naive Bayes propio sugiere la categoría y la prioridad a partir
+  de la descripción (con su confianza y las palabras que pesaron). Se entrena con `src/main/resources/ia/incidencias-entrenamiento.csv`
+  y con las incidencias ya registradas (`POST /ia/incidencias/reentrenar`). Validación dejando un ejemplo fuera:
+  categoría 74 %, prioridad 47 % exacta y 83 % con un nivel de diferencia como máximo.
 - **US22** – Toda creación, modificación o eliminación exitosa queda registrada en la tabla `auditoria`.
 
 - **Auditoría de registro** – Todo registro (alojamiento, huésped, reserva, pago, servicio, incidencia y evidencia)

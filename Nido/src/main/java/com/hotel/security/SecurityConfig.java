@@ -49,9 +49,9 @@ public class SecurityConfig {
                 // Publico: inicio de sesion y documentacion de la API
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
-                // Frontend estatico (las paginas piden el token al llamar a la API)
-                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/login.html", "/favicon.svg", "/app/**",
-                        "/css/**", "/js/**", "/img/**", "/fonts/**", "/vendor/**").permitAll()
+                // Frontend Angular compilado (las pantallas piden el token al llamar a la API)
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/*.js", "/*.css", "/*.svg", "/*.ico", "/*.png",
+                        "/*.txt", "/media/**", "/assets/**").permitAll()
 
                 // Personal operativo: sus servicios, checklist, evidencias e incidencias
                 .requestMatchers(HttpMethod.GET, "/api/v1/servicios/mis-servicios").hasAnyRole(ADMIN, PROPIETARIO, PERSONAL)
@@ -60,6 +60,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/servicios/*/evidencias", "/api/v1/evidencias/**").hasAnyRole(ADMIN, PROPIETARIO, PERSONAL)
                 .requestMatchers(HttpMethod.GET, "/api/v1/incidencias", "/api/v1/incidencias/*").hasAnyRole(ADMIN, PROPIETARIO, PERSONAL)
                 .requestMatchers(HttpMethod.POST, "/api/v1/incidencias").hasAnyRole(ADMIN, PROPIETARIO, PERSONAL)
+                // IA de incidencias (US17): quien reporta recibe la sugerencia; solo el ADMIN reentrena el modelo
+                .requestMatchers(HttpMethod.POST, "/api/v1/ia/incidencias/sugerencia").hasAnyRole(ADMIN, PROPIETARIO, PERSONAL)
+                .requestMatchers(HttpMethod.POST, "/api/v1/ia/incidencias/reentrenar").hasRole(ADMIN)
                 .requestMatchers("/api/v1/auth/**").authenticated()
 
                 // Catalogos: cualquier usuario autenticado consulta; solo ADMIN modifica
